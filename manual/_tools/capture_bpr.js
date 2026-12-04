@@ -1,7 +1,8 @@
-// 건축허가조사 및 검사조서 매뉴얼 화면 캡처 — usage: node capture_bpr.js <repoDir> <outDir> <견본PDF> <sample_answers.json>
+// 건축허가조사 및 검사조서 매뉴얼 화면 캡처 — usage: node capture_bpr.js <repoDir> <outDir> <견본PDF> <sample_answers.json> [<체크리스트 시험 xlsx>]
 // 편의시설 매뉴얼과 같은 규격: 1440×900 · DSF 1.25 · _marks.json(번호 배지 % 좌표) · _example.json(예제 검증값)
 /* 예제 A(가상 사업 「만민 연구동 신축공사」) — 면적 · 층수 · 체크리스트 답은 세움터 견본(특장차 연구동) 출력물 그대로, 사업명 · 건축주 · 위치만 가상
    ① 설계개요 PDF(가상 견본) 불러오기 → ② 종합의견 입력 → ③ 자동 선판정(v6.1.19 — ① ~ ④ 네 묶음 기본 체크 그대로 채움) → ④ 「확인 필요」(③ · ④) 답을 확인: 견본 답과 다른 ④ 답은 견본 답으로 고치고(도면을 보고 고친 것으로 봄) 나머지는 「확인」 → ⑤ 나머지 답은 세움터 견본 답으로 채움 → 조서 출력
+   v6.1.31(2026-12-04): 체크리스트 엑셀 불러오기 그림 s36_xlsx(합성 시험 파일 sample_checklist.xlsx — 도구 항목명으로 만든 13줄, 협회 샘플 아님) · 진행 스트립 「의제처리」 표시점 · s09 단추 표시점을 onclick 으로 찾음 · 견본 답 뒤 남은 미답(의제처리 등 새 50항목)은 「미답 항목을 대상법규아님으로」로 채움(naFill 기록)
    v6.1.28(2026-11-27): s34_ab 표시점에 변경 유형 · 적용 법규 변동 · 더 넣기 · 새 그림 s35_ms(변경 입력 2칸 · 현장 실측 대조) · 예제 기록 ab.chg · ab.law · ms
    v6.1.27(2026-11-27): 준공 설계개요 그림 s34_ab(허가 개요에 높이 +0.15 m · 건축면적 +6 ㎡) · 준공 예제 기록(ab) · s31 표시점 「준공 설계개요」
    v6.1.26(2026-11-27): 주차 국가 기준 대조 그림 s30_pkchk · 별지 제24호 겸용 그림 s31_k24 · s32_cover24 · s33_a4_24 · 24호 예제 기록(k24) · 24호 A4 쪽수
@@ -10,7 +11,7 @@
    v6.1.10(2026-11-13): 건축 조례 · 주차장 · 대지 안의 공지 안내 그림 s28_pg 추가(서산시 · 제2종일반주거지역 · 공장 — 설명용)
    v6.1.5(2026-11-12): 조례 값 그림 s27_ord 추가 · 법령 링크 표시점 · ③ 묶음 기본 꺼짐 반영 · 선판정 답과 세움터 견본 답 대조(judgeCmp) 기록 */
 const {chromium}=require(process.env.MM_PW||'playwright');const fs=require('fs');const path=require('path');const {setup,server}=require('./serve');
-const repo=path.resolve(process.argv[2]),out=path.resolve(process.argv[3]),PDF=path.resolve(process.argv[4]),ANSW=JSON.parse(fs.readFileSync(process.argv[5],'utf8'));fs.mkdirSync(out,{recursive:true});
+const repo=path.resolve(process.argv[2]),out=path.resolve(process.argv[3]),PDF=path.resolve(process.argv[4]),ANSW=JSON.parse(fs.readFileSync(process.argv[5],'utf8')),XL=process.argv[6]?path.resolve(process.argv[6]):null;fs.mkdirSync(out,{recursive:true});
 const VW=1440,VH=900,DSF=1.25,PORT=8896;
 const FREEZE=`(()=>{const T=new Date(2026,10,12,10,0,0).getTime();const D=Date;class F extends D{constructor(...a){if(a.length)super(...a);else super(T);}static now(){return T;}}window.Date=F;window.alert=()=>{};window.confirm=()=>true;try{localStorage.clear()}catch(e){}})()`;
 const HELP=`window.__vis=e=>e&&e.getClientRects().length>0;
@@ -50,13 +51,13 @@ const SHOTS=[
  {id:'s34_ab',tab:null,pre:"ANS24={};AB={};AB_KEYS.forEach(k=>{const v=valOf(k);if(v!=='')AB[k]=String(v);});AB.bldHeight=String(Math.round((+AB.bldHeight+0.15)*100)/100);AB.bldArea=(+AB.bldArea+6).toFixed(2);renderAB();judge24();render24()",wait:900,clip:'#k24-ab',m:[['#k24-ab .k24-ab-hd .pic-btn','준공 설계개요 PDF 불러오기'],['#k24-ab-g','준공 값 10칸 — 허가 값과 다르면 표시'],['#k24-ab .k24-more summary','변경 유형 입력 · 현장 실측(펼침)'],['#k24-diff','허가 → 준공 차이 표(인쇄 안 됨)'],['#k24-diff td.f','⚠ 확인할 차이'],['#k24-diff .k24-chg','변경 유형 후보 — 일괄신고 요건 ✓ · ✗ · ?'],['#k24-diff .k24-lawchg','적용 법규 변동']]},
  {id:'s35_ms',tab:null,pre:"Object.assign(AB,{chgArea:'6',chgPos:'0.3',m_sb_d:'3',m_sb_a:'2.95',m_nb_d:'1.5',m_nb_a:'1.4',m_ch_d:'2.7',m_ch_a:'2.68',m_wt_d:'0.2'});renderAB();document.querySelector('#k24-ab .k24-more').open=true;judge24();render24();const st=document.createElement('style');st.id='__s35';st.textContent='#k24-diff>.k24-diff:not(.k24-chg):not(.k24-ms){display:none}';document.head.appendChild(st)",post:"document.getElementById('__s35').remove()",wait:900,clip:'#k24-ab .k24-more',union:'#k24-diff',m:[['#k24-ab-x','변경 입력 2칸 — 바닥면적 합계 · 위치 변경'],['#k24-ms-g','현장 실측 9항목 — 도면값 · 실측값(m)'],['#k24-diff .k24-chg','변경 유형 후보 — 요건 ✓'],['#k24-diff .k24-ms','현장 실측 대조 — 허용오차'],['#k24-diff .k24-ms td.f','⚠ 넘음'],['#k24-diff .k24-ms:last-child','한쪽만 넣은 항목 안내']]},
  {id:'s08_opinion',tab:'input',clip:'card:종합의견',m:[['#opinion','종합의견'],['#etcNote','그 밖의 사항']]},
- {id:'s09_check_top',tab:'check',clip:'viewport',m:[['#pic-prog','진행 표시'],['#pic-filter','보기'],['#pic-q','찾기'],['.pic-toolbar .pic-btn-pdf','자동 선판정'],['.pic-toolbar .pic-btn:nth-of-type(2)','미답 → 대상법규아님'],['.pic-toolbar .pic-btn-warn','답 모두 지우기'],['.pic-sec-h','입지 관련 법령']]},
+ {id:'s09_check_top',tab:'check',clip:'viewport',m:[['#pic-prog','진행 표시'],['#pic-filter','보기'],['#pic-q','찾기'],['.pic-toolbar .pic-btn-pdf','자동 선판정'],['.pic-toolbar button[onclick*=pic-xlsx]','체크리스트 엑셀 불러오기'],['.pic-toolbar button[onclick*=fillNA]','미답 → 대상법규아님'],['.pic-toolbar .pic-btn-warn','답 모두 지우기'],['.pic-sec-h','입지 관련 법령']]},
  {id:'s10_judge',tab:null,pre:"judgeOpen();document.querySelector('#jd-ov .pp-bd').scrollTop=0",wait:700,fixed:true,clip:'#jd-ov .pp-box',m:[['#jd-ov .pp-info','안내 · 항목 수'],['jdtier:0','① 계산'],['jdtier:1','② 규모 문턱']]},
  {id:'s11_judge_tail',tab:null,pre:"const b=document.querySelector('#jd-ov .pp-bd');b.scrollTop=b.scrollHeight",wait:600,fixed:true,clip:'#jd-ov .pp-box',m:[['jdlastrow','③ · ④ 묶음 — 채운 뒤 「확인 필요」'],['#jd-ov .pp-miss,#jd-ov .pp-ref','더 넣을 칸 · 한계'],['#jd-ov .pp-go','체크한 답 채우기']],post:"judgeApply()"},
  {id:'s29_auto',tab:'check',pre:"document.getElementById('pic-filter').value='auto';applyFilter();window.scrollTo(0,0)",clip:'viewport',m:[['#pic-prog','진행 표시 — 🟨 확인 필요 칸 수'],['#pic-filter','보기 — 확인 필요만'],['AUTOB','「확인 필요 ③ / ④」 배지'],['AUTOOK','「확인」 단추']],post:"document.getElementById('pic-filter').value='all';applyFilter()"},
  {id:'s12_law_done',tab:'check',pre:"window.scrollTo(0,0)",clip:'LAW:0.1.0',m:[['item:0.1.0','선판정으로 고른 답'],['#mm-g0_1_0','비고'],['LAWA','법령 이름 링크']]},
  {id:'s13_subs',tab:'check',pre:"__answers(window.__ANSW)",clip:'SUBLAW',m:[['SUBITEM','선택지'],['SUBS','세부 호']]},
- {id:'s14_sumbar',tab:'check',clip:'.sum-bar-wrap',m:[['#sb-site','입지'],['#sb-bld','건축물'],['#sb-all','전체'],['#sb-real','실질 답'],['#sb-auto','확인 필요'],['#sb-none','미답']]},
+ {id:'s14_sumbar',tab:'check',clip:'.sum-bar-wrap',m:[['#sb-site','입지'],['#sb-bld','건축물'],['#sb-deem','의제처리'],['#sb-all','전체'],['#sb-real','실질 답'],['#sb-auto','확인 필요'],['#sb-none','미답']]},
  {id:'s15_result',tab:'result',clip:'viewport',m:[['.mm-btn-print','인쇄 / PDF 저장'],['.mm-btn-jpg','JPG 저장'],['label.bff-figopt:nth-of-type(1)','세부 호 모두 인쇄'],['label.bff-figopt:nth-of-type(2)','대상법규아님 빼고 인쇄'],['#a4Page','A4 조서']]},
  {id:'s16_a4_cover',tab:'result',clip:'#a4Page .pic-formno',union:'a4info:1',m:[['a4info:0','조서 표지(별지 제23호서식)'],['.pic-submit','제출 문구'],['.pic-attach','첨부서류'],['a4info:1','참고 — 건물개요']]},
  {id:'s17_a4_cl',tab:'result',clip:'.pic-cl-head',union:'a4cl:0',maxH:1000,m:[['.pic-cl-head .a4-title','[별표 2] 체크리스트'],['#r-count','답한 항목 수'],['a4cl:0 thead','번호 · 법령 · 체크항목 · 체크 · 비고']]},
@@ -80,7 +81,7 @@ const SHOTS=[
  const shot=async(S)=>{
   const info=await pg.evaluate(({S,VW,VH})=>{
    const abs=e=>{const r=e.getBoundingClientRect();return {x:r.left+scrollX,y:r.top+scrollY,w:r.width,h:r.height};};
-   const res=x=>{if(x==='LAW:0.1.0')return __lawOf('0.1.0');if(x==='LAWA'){const l=__lawOf('0.1.0');return l?l.querySelector('a.pic-law-a'):null;}if(x==='SUBLAW')return __lawOf(window.__SUBK);if(x==='SUBITEM')return __find('item:'+window.__SUBK)&&__find('item:'+window.__SUBK).querySelector('.pic-opts');if(x==='SUBS')return __find('subs:'+window.__SUBK);if(x==='AUTOB')return [...document.querySelectorAll('.pic-auto')].find(e=>!e.hidden&&__vis(e))||null;if(x==='AUTOOK')return [...document.querySelectorAll('.pic-ok')].find(e=>!e.hidden&&__vis(e))||null;
+   const res=x=>{if(x==='LAW:0.1.0')return __lawOf('0.1.0');if(x==='LAWA'){const l=__lawOf('0.1.0');return l?l.querySelector('a.pic-law-a'):null;}if(x==='SUBLAW')return __lawOf(window.__SUBK);if(x==='SUBITEM')return __find('item:'+window.__SUBK)&&__find('item:'+window.__SUBK).querySelector('.pic-opts');if(x==='SUBS')return __find('subs:'+window.__SUBK);if(x==='AUTOB')return [...document.querySelectorAll('.pic-auto')].find(e=>!e.hidden&&__vis(e))||null;if(x==='XLWARN')return [...document.querySelectorAll('#xl-ov .pp-warn')].find(e=>e.textContent.indexOf('⚠')>=0)||null;if(x==='AUTOOK')return [...document.querySelectorAll('.pic-ok')].find(e=>!e.hidden&&__vis(e))||null;
      if(x.endsWith(' thead')){const t=__find(x.slice(0,-6));return t?t.querySelector('thead'):null;}return __find(x);};
    let clip;
    if(S.clip==='viewport'){clip={x:0,y:scrollY,width:VW,height:VH};}
@@ -140,8 +141,16 @@ const SHOTS=[
  await pg.evaluate(k=>{window.__SUBK=k;const I=findItem(k);if(ANS[k]&&(!ANS[k].s||!ANS[k].s.length)){ANS[k].s=[0];syncItem(k);}},sk);
  ex.subK=sk;ex.subItem=await pg.evaluate(k=>{const p=k.split('.');const S=CL[+p[0]];const L=S.laws.find(l=>lkOf(l)===+p[1]);const I=L.items[+p[2]];return {law:L.law,item:I.n,opt:I.o[ANS[k].o].t,subs:I.o[ANS[k].o].s};},sk);
  await run(SHOTS.find(x=>x.id==='s13_subs'));
- ex.full=await pg.evaluate(()=>({prog:document.getElementById('pic-prog').textContent,site:document.getElementById('sb-site').textContent,bld:document.getElementById('sb-bld').textContent,all:document.getElementById('sb-all').textContent,real:document.getElementById('sb-real').textContent,none:document.getElementById('sb-none').textContent}));
+ ex.naFill=await pg.evaluate(()=>{const cnt=()=>{let n=0;eachItem((S,si,L,I,ii,k)=>{if(!answered(k))n++;});return n;};const b=cnt();fillNA();return {before:b,after:cnt()};});
+ ex.full=await pg.evaluate(()=>({deem:(document.getElementById('sb-deem')||{}).textContent||'',prog:document.getElementById('pic-prog').textContent,site:document.getElementById('sb-site').textContent,bld:document.getElementById('sb-bld').textContent,all:document.getElementById('sb-all').textContent,real:document.getElementById('sb-real').textContent,none:document.getElementById('sb-none').textContent}));
  await run(SHOTS.find(x=>x.id==='s14_sumbar'));
+ /* v6.1.31 체크리스트 엑셀 불러오기 — 모두 답한 예제에 합성 시험 xlsx 를 불러 미리보기만 찍고 닫음(답은 바꾸지 않음) */
+ if(XL){await pg.evaluate(()=>{switchTab('check');window.scrollTo(0,0);});await pg.waitForTimeout(400);
+  await pg.setInputFiles('#pic-xlsx',XL);await pg.waitForSelector('#xl-ov:not([hidden]) .pp-box',{timeout:30000});await pg.waitForTimeout(700);
+  ex.xlsx=await pg.evaluate(()=>{const L=window._xlLast,R=L.res;return {name:L.name,q:R.q,blank:R.blank,hit:R.hit.length,fill:L.fill.length,diff:L.diff.length,same:R.hit.length-L.fill.length-L.diff.length,miss:R.miss.map(m=>m.law+' · '+String(m.div).replace(/\(.*$/,'').trim()+' ('+m.why+')'),many:R.hit.filter(h=>h.many).map(h=>h.n),subMiss:R.hit.filter(h=>h.subMiss.length).map(h=>h.n+': '+h.subMiss.join(', ')),diffRows:L.diff.map(ix=>R.hit[ix].n+' → '+R.hit[ix].t),info:document.querySelector('#xl-ov .pp-info').textContent};});
+  await shot({id:'s36_xlsx',fixed:true,clip:'#xl-ov .pp-box',m:[['#xl-ov .pp-info','읽은 문항 · 맞춘 수(새로 채움 · 같음 · 다름)'],['#xl-ov .xl-tbl','지금 답과 다른 칸 — 덮어쓸 칸만 체크'],['XLWARN','답이 둘 이상 · 없는 세부 호 → 채운 뒤 「확인 필요 ④」'],['#xl-ov .xl-miss','못 맞춘 문항 — 직접 확인'],['#xl-ov .pp-go','채우기']]});
+  await pg.evaluate(()=>xlClose());await pg.waitForTimeout(300);
+  ex.xlsxAfter=await pg.evaluate(()=>document.getElementById('sb-all').textContent);}
  for(const id of ['s15_result','s16_a4_cover','s17_a4_cl','s18_a4_sign'])await run(SHOTS.find(x=>x.id===id));
  ex.a4count=await pg.evaluate(()=>document.getElementById('r-count').textContent);
  ex.a4cover=await pg.evaluate(()=>[...document.querySelectorAll('#a4Page table.a4-info-tbl tr')].filter(r=>__vis(r)).map(r=>r.innerText.replace(/\s+/g,' ').trim()));
@@ -180,10 +189,10 @@ const SHOTS=[
  await mp.screenshot({path:path.join(out,'s25_mobile_check.png')});meta['s25_mobile_check']={w:390,h:844,marks:[]};
  await mp.evaluate(()=>{switchTab('result');window.scrollTo(0,0);});await mp.waitForTimeout(900);
  await mp.screenshot({path:path.join(out,'s26_mobile_a4.png')});meta['s26_mobile_a4']={w:390,h:844,marks:[]};
- const order=['s01_overview','s02_tabs','s03_filebar','s04_pdf_preview','s05_cover','s06_inspector','s07_bldinfo','s08_opinion','s09_check_top','s10_judge','s11_judge_tail','s29_auto','s12_law_done','s13_subs','s14_sumbar','s15_result','s16_a4_cover','s17_a4_cl','s18_a4_sign','s19_onlyreal','s20_reference','s21_help_howto','s22_help_method','s23_help_caution','s24_mobile_main','s25_mobile_check','s26_mobile_a4','s27_ord','s28_pg','s30_pkchk','s31_k24','s32_cover24','s33_a4_24','s34_ab','s35_ms'];
+ const order=['s01_overview','s02_tabs','s03_filebar','s04_pdf_preview','s05_cover','s06_inspector','s07_bldinfo','s08_opinion','s09_check_top','s10_judge','s11_judge_tail','s29_auto','s12_law_done','s13_subs','s14_sumbar','s15_result','s16_a4_cover','s17_a4_cl','s18_a4_sign','s19_onlyreal','s20_reference','s21_help_howto','s22_help_method','s23_help_caution','s24_mobile_main','s25_mobile_check','s26_mobile_a4','s27_ord','s28_pg','s30_pkchk','s31_k24','s32_cover24','s33_a4_24','s34_ab','s35_ms','s36_xlsx'];
  const M2={};order.forEach(k=>{if(meta[k])M2[k]=meta[k];});
  fs.writeFileSync(path.join(out,'_marks.json'),JSON.stringify(M2,null,1));fs.writeFileSync(path.join(out,'_example.json'),JSON.stringify(ex,null,1));
  const miss=[];Object.entries(M2).forEach(([k,v])=>v.marks.forEach(m=>{if(m.miss)miss.push(k+':'+m.miss);else if(m.x<0||m.y<0||m.x+m.w>100.5||m.y+m.h>100.5)miss.push(k+':OUT '+m.label+' '+m.x+','+m.y+','+m.w+','+m.h);}));
- console.log(JSON.stringify({pdf:ex.pdf,judge:ex.judge,cmp:ex.judgeCmp,ordNone:ex.ordNone,ordBox:ex.ordBox,calc:ex.calc,calc2:ex.calc2,after:ex.afterJudge,autoN:ex.autoN,autoFix:ex.autoFix,full:ex.full,sub:ex.subItem,pages:[ex.pagesAll,ex.pagesSel,ex.pages24],pkchk:[ex.pkchk,ex.pkchk1],k24:ex.k24,ab:ex.ab,ms:ex.ms,sizes:Object.fromEntries(Object.entries(M2).map(([k,v])=>[k,v.w+'x'+v.h])),miss,errs:errs.slice(0,15)},null,1));
+ console.log(JSON.stringify({pdf:ex.pdf,judge:ex.judge,cmp:ex.judgeCmp,ordNone:ex.ordNone,ordBox:ex.ordBox,calc:ex.calc,calc2:ex.calc2,after:ex.afterJudge,autoN:ex.autoN,autoFix:ex.autoFix,full:ex.full,naFill:ex.naFill,xlsx:ex.xlsx,xlsxAfter:ex.xlsxAfter,sub:ex.subItem,pages:[ex.pagesAll,ex.pagesSel,ex.pages24],pkchk:[ex.pkchk,ex.pkchk1],k24:ex.k24,ab:ex.ab,ms:ex.ms,sizes:Object.fromEntries(Object.entries(M2).map(([k,v])=>[k,v.w+'x'+v.h])),miss,errs:errs.slice(0,15)},null,1));
  await b.close();s.close();
 })();
