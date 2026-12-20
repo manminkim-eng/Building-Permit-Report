@@ -67,6 +67,9 @@ const SHOTS=[
  {id:'s21_help_howto',tab:'input',pre:"openModal()",wait:1500,fixed:true,clip:'#fmlBox',m:[['itab:0','이용방법'],['itab:1','서식 구조'],['itab:2','주의사항']]},
  {id:'s22_help_method',tab:null,pre:"document.querySelectorAll('.fml-itab')[1].click();document.querySelector('.fml-bd').scrollTop=0",wait:1200,fixed:true,clip:'#fmlBox',m:[]},
  {id:'s23_help_caution',tab:null,pre:"document.querySelectorAll('.fml-itab')[2].click();document.querySelector('.fml-bd').scrollTop=0",wait:1200,fixed:true,post:"closeModal()",clip:'#fmlBox',m:[]},
+ /* v6.1.45 자동 임시 저장 띠 · 초기화 되돌리기 띠 — 도구 함수로 띠만 띄워 찍고 지움 */
+ {id:'s45_autosave',tab:'input',pre:"window.scrollTo(0,0);asRestoreBar(snapshot())",wait:700,clip:'.bpr-as-bar',fixed:true,pad:[40,24],post:"document.querySelectorAll('.bpr-as').forEach(x=>x.remove());asPaused=false",m:[['.bpr-as-bar span','저장 시각 · 사업명 · 답 칸 수'],['.bpr-as-bar .bpr-as-main','「되살리기」'],['.bpr-as-bar .bpr-as-x','「버리기」']]},
+ {id:'s46_reset_undo',tab:'input',pre:"window.scrollTo(0,0);asUndoBar()",wait:700,clip:'.bpr-as-undo',fixed:true,pad:[150,24],post:"document.querySelectorAll('.bpr-as').forEach(x=>x.remove())",m:[['.bpr-as-undo span','초기화 알림'],['.bpr-as-undo .bpr-as-main','「↩ 되돌리기」 — 20초 동안'],['.bpr-as-undo .bpr-as-x','「닫기」']]},
 ];
 (async()=>{
  const s=await server(repo,PORT);const b=await chromium.launch();
@@ -88,6 +91,7 @@ const SHOTS=[
    else{const el=res(S.clip);if(!el)return {err:'clip '+S.clip};if(!S.fixed)el.scrollIntoView({block:'start'});const a=abs(el);clip={x:a.x,y:a.y,width:a.w,height:a.h};
      if(S.union){const e2=res(S.union);if(e2){const a2=abs(e2);const x0=Math.min(clip.x,a2.x),y0=Math.min(clip.y,a2.y),x1=Math.max(clip.x+clip.width,a2.x+a2.w),y1=Math.max(clip.y+clip.height,a2.y+a2.h);clip={x:x0,y:y0,width:x1-x0,height:y1-y0};}}
      if(S.clip==='.a4-sign'||S.clip==='#a4Page .pic-formno'||S.clip==='.pic-cl-head'){const p=abs(document.getElementById('a4Page'));clip.x=p.x;clip.width=p.w;clip.y-=10;clip.height+=(S.clip==='.a4-sign'?20:16);}
+     if(S.pad){const px=S.pad[0],py=S.pad[1],x0=Math.max(0,clip.x-px),y0=Math.max(scrollY,clip.y-py);clip={x:x0,y:y0,width:Math.min(VW,clip.x+clip.width+px)-x0,height:clip.y+clip.height+py-y0};}   /* v6.1.45 띠 둘레 여백 */
      if(S.maxH&&clip.height>S.maxH)clip.height=S.maxH;}
    const marks=[];(S.m||[]).forEach(([sel,label],i)=>{const e=res(sel);if(!e){marks.push({n:i+1,label,miss:sel});return;}const a=abs(e);
      marks.push({n:i+1,label,x:+((a.x-clip.x)/clip.width*100).toFixed(2),y:+((a.y-clip.y)/clip.height*100).toFixed(2),w:+(a.w/clip.width*100).toFixed(2),h:+(Math.min(a.h,clip.y+clip.height-a.y)/clip.height*100).toFixed(2)});});
@@ -179,6 +183,7 @@ const SHOTS=[
  await pg.evaluate(()=>{AB={};ANS24={};document.querySelector('#k24-ab .k24-more').open=false;renderAB();render24();});
  await pg.evaluate(()=>{setKind('23');switchTab('result');window.scrollTo(0,0);});await pg.waitForTimeout(500);
  for(const id of ['s20_reference','s21_help_howto','s22_help_method','s23_help_caution'])await run(SHOTS.find(x=>x.id===id));
+ for(const id of ['s45_autosave','s46_reset_undo'])await run(SHOTS.find(x=>x.id===id));   /* v6.1.45 */
  /* 모바일 */
  const mctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,serviceWorkers:'block',isMobile:true,hasTouch:true});await setup(mctx);
  const mp=await mctx.newPage();await mp.addInitScript(FREEZE);
@@ -189,7 +194,7 @@ const SHOTS=[
  await mp.screenshot({path:path.join(out,'s25_mobile_check.png')});meta['s25_mobile_check']={w:390,h:844,marks:[]};
  await mp.evaluate(()=>{switchTab('result');window.scrollTo(0,0);});await mp.waitForTimeout(900);
  await mp.screenshot({path:path.join(out,'s26_mobile_a4.png')});meta['s26_mobile_a4']={w:390,h:844,marks:[]};
- const order=['s01_overview','s02_tabs','s03_filebar','s04_pdf_preview','s05_cover','s06_inspector','s07_bldinfo','s08_opinion','s09_check_top','s10_judge','s11_judge_tail','s29_auto','s12_law_done','s13_subs','s14_sumbar','s15_result','s16_a4_cover','s17_a4_cl','s18_a4_sign','s19_onlyreal','s20_reference','s21_help_howto','s22_help_method','s23_help_caution','s24_mobile_main','s25_mobile_check','s26_mobile_a4','s27_ord','s28_pg','s30_pkchk','s31_k24','s32_cover24','s33_a4_24','s34_ab','s35_ms','s36_xlsx'];
+ const order=['s01_overview','s02_tabs','s03_filebar','s04_pdf_preview','s05_cover','s06_inspector','s07_bldinfo','s08_opinion','s09_check_top','s10_judge','s11_judge_tail','s29_auto','s12_law_done','s13_subs','s14_sumbar','s15_result','s16_a4_cover','s17_a4_cl','s18_a4_sign','s19_onlyreal','s20_reference','s21_help_howto','s22_help_method','s23_help_caution','s24_mobile_main','s25_mobile_check','s26_mobile_a4','s27_ord','s28_pg','s30_pkchk','s31_k24','s32_cover24','s33_a4_24','s34_ab','s35_ms','s36_xlsx','s45_autosave','s46_reset_undo'];
  const M2={};order.forEach(k=>{if(meta[k])M2[k]=meta[k];});
  fs.writeFileSync(path.join(out,'_marks.json'),JSON.stringify(M2,null,1));fs.writeFileSync(path.join(out,'_example.json'),JSON.stringify(ex,null,1));
  const miss=[];Object.entries(M2).forEach(([k,v])=>v.marks.forEach(m=>{if(m.miss)miss.push(k+':'+m.miss);else if(m.x<0||m.y<0||m.x+m.w>100.5||m.y+m.h>100.5)miss.push(k+':OUT '+m.label+' '+m.x+','+m.y+','+m.w+','+m.h);}));
